@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>DT System Monitor</title>
+<link rel="stylesheet" href="hud.css">
+<script src="hud.js" defer></script>
+</head>
+<body>
+<header class="titlebar" id="drag">
+  <div class="drag" title="Drag to move"><strong>System Monitor</strong><span class="app-version" id="app-version"></span></div>
+  <button id="restart" title="Restart System Monitor">Restart</button>
+  <button id="update-btn" class="update-btn" hidden title="Download available update">Update</button>
+  <span class="titlebar-space" aria-hidden="true"></span>
+  <button id="pin" class="title-icon" aria-pressed="false" aria-label="Always on top" title="Pin above other windows">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-3 1-3 5v3l-1 1-4-4-5 5m5-5-4-4 1-1h3l5-3z"/></svg>
+  </button>
+  <button id="expand" class="title-icon" aria-expanded="false" aria-controls="details" aria-label="Settings" title="Show settings and details">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.5 2.4-1.9 1.1-2.3-.8-2 3.5L5.1 11v2l-1.8 1.8 2 3.5 2.3-.8 1.9 1.1.5 2.4h4l.5-2.4 1.9-1.1 2.3.8 2-3.5-1.8-1.8v-2l1.8-1.8-2-3.5-2.3.8-1.9-1.1L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
+  </button>
+  <button id="close" class="close" aria-label="Close">×</button>
+</header>
+<main>
+<section class="hud" aria-label="Live system and connection">
+<div class="system-wrap"><div class="vertical-meter ram-meter"><span>RAM</span><small id="ram-max">—</small><div class="vertical-led continuous-meter" id="ram-led"><span class="meter-fill"></span><span class="meter-reading" id="ram-used" aria-label="RAM used">—</span></div><b id="ram-percent" aria-label="RAM percentage">—</b></div><div class="center-panel"><div class="system-row"><div class="gauge-card"><div class="gauge" id="cpu-gauge"><span>CPU</span><strong id="cpu-value">—</strong><span id="cpu-model" class="model">—</span></div></div><div class="gauge-card"><div class="gauge gpu" id="gpu-gauge"><span>GPU</span><strong id="gpu-value">—</strong><span id="gpu-model" class="model">—</span><svg class="temperature-arc" viewBox="0 0 100 100" role="img" aria-label="GPU temperature unavailable"><path class="temperature-track" d="M 18 82 A 45.25 45.25 0 1 1 82 82" pathLength="100"/><path id="gpu-temperature-progress" class="temperature-progress" d="M 18 82 A 45.25 45.25 0 1 1 82 82" pathLength="100"/></svg><svg class="intel-usage-arc" viewBox="0 0 100 100" role="img" aria-label="Intel GPU usage unavailable"><path class="intel-usage-track" d="M 18 82 A 45.25 45.25 0 1 1 82 82" pathLength="100"/><path id="intel-usage-progress" class="intel-usage-progress" d="M 18 82 A 45.25 45.25 0 1 1 82 82" pathLength="100"/></svg></div><span id="gpu-temperature" class="gpu-temperature">—°C</span></div><div class="storage-card"><div class="storage-title"><span>STORAGE</span><span class="storage-pagination"><button id="drive-prev" type="button" aria-label="Previous drives" hidden>‹</button><span id="drive-page"></span><button id="drive-next" type="button" aria-label="Next drives" hidden>›</button></span></div><div id="drives"></div></div></div>
+  <div class="traffic">
+    <div class="lane download">
+      <span class="direction">Download</span>
+      <span class="value"><strong id="down-rate">-</strong> <small>Mbps</small></span>
+      <span id="down-scale" class="end"></span>
+      <canvas id="down-track" class="scope" role="img" aria-label="Download traffic"></canvas>
+    </div>
+    <div class="lane upload">
+      <span class="direction">Upload</span>
+      <span class="value"><strong id="up-rate">-</strong> <small>Mbps</small></span>
+      <span id="up-scale" class="end"></span>
+      <canvas id="up-track" class="scope" role="img" aria-label="Upload traffic"></canvas>
+    </div>
+  </div>
+  <div class="footer-row" role="group" aria-label="Ping and connection actions">
+    <div class="ping-row"><span>Router</span><span class="meter" id="router-meter" aria-hidden="true"></span><strong id="router">-</strong></div>
+    <div class="ping-row"><span>Internet</span><span class="meter" id="internet-meter" aria-hidden="true"></span><strong id="internet">-</strong></div>
+    <button id="mark" hidden title="Record a timestamp in the incident log">Mark Buff.</button>
+    <button id="isp-test" title="Measure download and upload using Cloudflare (about 25 MB)">Speed Test</button>
+  </div>
+  <div class="status"><span id="status" role="status">Reading connection.</span><span id="notice" role="status"></span><span id="adapter-type"></span></div></div><div class="vertical-meter"><span>DISKS</span><small id="disk-max">—</small><div class="vertical-led continuous-meter" id="disk-led"><span class="meter-fill"></span><span class="meter-reading"><b id="disk-value">—</b> MB/s</span></div></div></div>
+</section>
+<section id="details" hidden>
+  <nav aria-label="Details">
+    <button data-tab="overview" aria-current="true">Overview</button>
+    <button data-tab="diagnostics">Diagnostics</button>
+    <button data-tab="incidents">Incident log</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <div class="tab" id="overview">
+    <dl><dt>Adapter</dt><dd id="adapter-name">—</dd><dt>Local IP</dt><dd id="ip">—</dd><dt>Gateway</dt><dd id="gateway">—</dd>
+      <dt>DNS servers</dt><dd id="dns-servers">—</dd><dt>Adapter link speed</dt><dd id="link">—</dd></dl>
+    <div class="latency-legend"><span>Router</span> · <span>Internet</span> · <span>Buffering marker</span> · Last 60s</div>
+    <canvas id="latency-chart" role="img" aria-label="Router and internet latency over the last 60 seconds"></canvas>
+    <p>The labels above the LEDs mark session peaks.</p>
+  </div>
+  <div class="tab" id="diagnostics" hidden>
+    <dl><dt>Router · ICMP</dt><dd id="gateway-check">Pending</dd><dt>Cloudflare · TCP 443</dt><dd id="cloudflare-check">Pending</dd>
+      <dt>Google · TCP 443</dt><dd id="google-check">Pending</dd><dt>DNS lookup</dt><dd id="dns-result">Run checks</dd></dl>
+    <div class="buttons"><button id="check">Run checks</button><button id="speed-test">Test ISP Speed</button></div>
+    <p id="speed-result" role="status">Speed test uses a Cloudflare endpoint and transfers approximately 25 MB.</p>
+    <div class="buttons log-actions" role="group" aria-label="ISP test history">
+      <button id="speed-newer" disabled>Newer</button><button id="speed-older" disabled>Older</button>
+      <span id="speed-page"></span><button id="speed-export" disabled>Export CSV</button>
+    </div>
+    <p id="speed-entry" aria-live="polite">No ISP tests recorded.</p>
+    <p id="speed-history-error" role="status" hidden></p>
+  </div>
+  <div class="tab" id="incidents" hidden>
+    <div class="buttons log-actions">
+      <button id="newer" disabled>Newer</button><button id="older" disabled>Older</button>
+      <span id="page-number" aria-live="polite">1 / 1</span><button id="export">Export CSV</button>
+    </div>
+    <div id="events"></div>
+  </div>
+  <div class="tab" id="settings" hidden>
+    <form id="plan-form">
+      <label>ISP plan download (Mbps)<input id="plan-down" type="number" min="0.1" max="1000000" step="any" placeholder="Unknown"></label>
+      <label>ISP plan upload (Mbps)<input id="plan-up" type="number" min="0.1" max="1000000" step="any" placeholder="Unknown"></label>
+      <button type="submit">Save plan speeds</button>
+      <p id="plan-save-status" role="status" aria-live="polite" hidden></p>
+    </form>
+    <label class="startup-option"><input id="start-with-windows" type="checkbox"> Start with Windows</label>
+    <div class="update-row"><span id="update-status">Up to date</span><button id="check-update" type="button">Check updates</button><button id="download-update" type="button" hidden>Download</button></div>
+    <p>Use the rates listed by your ISP. Leave a direction blank when its plan speed is unknown.</p>
+  </div>
+</section>
+</main>
+</body>
+</html>
+
+

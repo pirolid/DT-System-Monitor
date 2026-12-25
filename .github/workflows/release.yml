@@ -1,0 +1,201 @@
+name: Release DT Visual System Monitor
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+    inputs:
+      publish_website:
+        description: Publish version.json and ZIP to dennis-tech.com (requires FTP secrets)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dt-system-monitor-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-package:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      zip_name: ${{ steps.meta.outputs.zip_name }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read version metadata
+        id: meta
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content src/DTSystemMonitor.csproj
+          $props = $proj.Project.PropertyGroup | Select-Object -First 1
+          $prefix = ($props.VersionPrefix | Out-String).Trim()
+          $suffix = ($props.VersionSuffix | Out-String).Trim()
+          if ([string]::IsNullOrWhiteSpace($prefix)) { throw "Missing VersionPrefix in csproj" }
+          $version = if ([string]::IsNullOrWhiteSpace($suffix)) { $prefix } else { "$prefix-$suffix" }
+          $tag = "v$version"
+          $zipName = "Visual-System-Monitor-$version-win-x64.zip"
+          $isPre = if ([string]::IsNullOrWhiteSpace($suffix)) { "false" } else { "true" }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_prerelease=$isPre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Version: $version | Tag: $tag | Zip: $zipName | Prerelease: $isPre"
+
+      - name: Run unit tests
+        shell: pwsh
+        run: dotnet run --project tests/PersistenceHarness/PersistenceHarness.csproj -c Release
+
+      - name: Publish Windows x64 build
+        shell: pwsh
+        run: dotnet publish src/DTSystemMonitor.csproj -c Release -r win-x64 --no-self-contained -o release/app
+
+      - name: Package ZIP and version.json
+        id: package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
+        run: |
+          $required = @(
+            'release/app/DT-Visual-System-Monitor.exe',
+            'release/app/ui/index.html',
+            'release/app/counters.ps1',
+            'release/app/WebView2Loader.dll'
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path $file)) { throw "Missing required build artifact: $file" }
+          }
+          $zipPath = Join-Path 'release' $env:ZIP_NAME
+          Compress-Archive -Path 'release/app/*' -DestinationPath $zipPath -CompressionLevel Optimal
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifest = [ordered]@{
+            version     = $env:VERSION
+            file        = $env:ZIP_NAME
+            downloadUrl = "https://github.com/pirolid/DT-System-Monitor/releases/download/$($env:TAG)/$($env:ZIP_NAME)"
+            releaseUrl  = "https://github.com/pirolid/DT-System-Monitor/releases/tag/$($env:TAG)"
+            sha256      = $hash
+          }
+          $json = $manifest | ConvertTo-Json -Compress
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'release/version.json'), "$json`n", [System.Text.UTF8Encoding]::new($false))
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Packaged $zipPath ($hash)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VisualSystemMonitor
+          path: |
+            release/${{ steps.meta.outputs.zip_name }}
+            release/version.json
+          if-no-files-found: error
+          retention-days: 14
+
+  github-release:
+    needs: build-and-package
+    if: github.ref == 'refs/heads/main' && github.repository == 'pirolid/DT-System-Monitor'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VisualSystemMonitor
+          path: release
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build-and-package.outputs.tag }}
+          ZIP_NAME: ${{ needs.build-and-package.outputs.zip_name }}
+          IS_PRERELEASE: ${{ needs.build-and-package.outputs.is_prerelease }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "Release $TAG already exists; updating assets."
+              gh release upload "$TAG" "release/$ZIP_NAME" "release/version.json" --clobber
+            else
+              echo "Release $TAG already exists; skipping duplicate upload."
+            fi
+          else
+            args=(release create "$TAG" "release/$ZIP_NAME" "release/version.json" --title "DT Visual System Monitor $TAG" --generate-notes)
+            if [[ "$IS_PRERELEASE" == "true" ]]; then
+              args+=(--prerelease)
+            fi
+            gh "${args[@]}"
+          fi
+
+  publish-website:
+    needs: [build-and-package, github-release]
+    if: github.ref == 'refs/heads/main' && github.repository == 'pirolid/DT-System-Monitor' && (github.event_name != 'workflow_dispatch' || inputs.publish_website)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: dt-system-monitor-website
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VisualSystemMonitor
+          path: release
+
+      - name: Sync release to dennis-tech.com over FTPES
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          VERSION: ${{ needs.build-and-package.outputs.version }}
+          ZIP_NAME: ${{ needs.build-and-package.outputs.zip_name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${FTP_SERVER:-}" || -z "${FTP_USERNAME:-}" || -z "${FTP_PASSWORD:-}" ]]; then
+            {
+              echo "### Website sync skipped"
+              echo ""
+              echo "GitHub Release succeeded, but \`FTP_SERVER\`, \`FTP_USERNAME\`, and/or \`FTP_PASSWORD\` are not configured on \`pirolid/DT-System-Monitor\`."
+              echo ""
+              echo "Add those Actions secrets under **Settings → Secrets and variables → Actions** to enable automatic FTPES sync of \`version.json\` and the release ZIP to \`dennis-tech.com\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "FTP secrets not configured; skipping website sync."
+            exit 0
+          fi
+
+          cd release
+          ftp=(curl --fail --silent --show-error --ssl-reqd --ftp-create-dirs --max-time 120 --user "$FTP_USERNAME:$FTP_PASSWORD")
+
+          zip_base="ftp://$FTP_SERVER:21/private/visual-system-monitor"
+          tmp_zip="stage-$GITHUB_RUN_ID-$ZIP_NAME"
+          "${ftp[@]}" -T "$ZIP_NAME" "$zip_base/$tmp_zip"
+          "${ftp[@]}" "$zip_base/$tmp_zip" -o verify-zip
+          cmp "$ZIP_NAME" verify-zip
+          "${ftp[@]}" -Q "RNFR /private/visual-system-monitor/$tmp_zip" -Q "RNTO /private/visual-system-monitor/$ZIP_NAME" "$zip_base/$ZIP_NAME" -o verify-zip
+          cmp "$ZIP_NAME" verify-zip
+
+          web_base="ftp://$FTP_SERVER:21/public_html/software/visual-system-monitor"
+          tmp_manifest="stage-$GITHUB_RUN_ID-version.json"
+          "${ftp[@]}" -T version.json "$web_base/$tmp_manifest"
+          "${ftp[@]}" "$web_base/$tmp_manifest" -o verify-manifest
+          cmp version.json verify-manifest
+          "${ftp[@]}" -Q "RNFR /public_html/software/visual-system-monitor/$tmp_manifest" -Q "RNTO /public_html/software/visual-system-monitor/version.json" "$web_base/version.json" -o verify-manifest
+          cmp version.json verify-manifest
+
+          curl -fsS "https://dennis-tech.com/software/visual-system-monitor/version.json?run=$GITHUB_RUN_ID" \
+            | jq -e --arg v "$VERSION" '.version == $v'

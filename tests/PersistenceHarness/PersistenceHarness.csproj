@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../src/SettingsStore.cs" Link="SettingsStore.cs" />
+    <Compile Include="../../src/IncidentStore.cs" Link="IncidentStore.cs" />
+    <Compile Include="../../src/SpeedTestHistory.cs" Link="SpeedTestHistory.cs" />
+    <Compile Include="../../src/StartupRegistration.cs" Link="StartupRegistration.cs" />
+    <Compile Include="../../src/OnlineUpdateChecker.cs" Link="OnlineUpdateChecker.cs" />
+  </ItemGroup>
+</Project>
