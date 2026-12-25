@@ -130,15 +130,15 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
               echo "Release $TAG already exists; updating assets."
-              gh release upload "$TAG" "release/$ZIP_NAME" "release/version.json" --clobber
+              gh release upload "$TAG" "release/$ZIP_NAME" "release/version.json" -R "$GITHUB_REPOSITORY" --clobber
             else
               echo "Release $TAG already exists; skipping duplicate upload."
             fi
           else
-            args=(release create "$TAG" "release/$ZIP_NAME" "release/version.json" --title "DT Visual System Monitor $TAG" --generate-notes)
+            args=(release create "$TAG" "release/$ZIP_NAME" "release/version.json" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DT Visual System Monitor $TAG" --generate-notes)
             if [[ "$IS_PRERELEASE" == "true" ]]; then
               args+=(--prerelease)
             fi
