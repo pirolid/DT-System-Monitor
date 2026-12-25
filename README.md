@@ -4,9 +4,9 @@ A compact Windows system and network monitor built on .NET 10 WinForms and Micro
 
 ## Download & Updates
 
-- Public download page: https://dennis-tech.com/software/visual-system-monitor/
-- GitHub Releases: https://github.com/pirolid/DT-System-Monitor/releases
-- Update manifest: https://dennis-tech.com/software/visual-system-monitor/version.json
+- Public download page: <a href="https://dennis-tech.com/software/visual-system-monitor/" target="_blank" rel="noopener noreferrer">https://dennis-tech.com/software/visual-system-monitor/</a>
+- GitHub Releases: <a href="https://github.com/pirolid/DT-System-Monitor/releases" target="_blank" rel="noopener noreferrer">https://github.com/pirolid/DT-System-Monitor/releases</a>
+- Update manifest: <a href="https://dennis-tech.com/software/visual-system-monitor/version.json" target="_blank" rel="noopener noreferrer">https://dennis-tech.com/software/visual-system-monitor/version.json</a>
 
 The app checks `version.json` on startup (after a short delay) and every 6 hours, or manually from **Settings → Check updates**. When a newer version is available, an update button appears in the title bar and Settings to download the ZIP directly into your `Downloads` folder and verify its SHA-256 checksum when provided.
 
@@ -22,7 +22,7 @@ The app checks `version.json` on startup (after a short delay) and every 6 hours
 ## Requirements
 
 - Windows x64
-- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) (win-x64)
+- <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0" target="_blank" rel="noopener noreferrer">.NET 10 Desktop Runtime</a> (win-x64)
 - Microsoft Edge WebView2 Runtime
 - Windows PowerShell (used to look up hardware names)
 
