@@ -1,38 +1,22 @@
 # DT System Monitor
 
-A compact Windows system and network monitor built on .NET 10 WinForms and Microsoft Edge WebView2.
-
-## Download & Updates
-
-- Public download page: <a href="https://dennis-tech.com/software/visual-system-monitor/" target="_blank" rel="noopener noreferrer">https://dennis-tech.com/software/visual-system-monitor/</a>
-- GitHub Releases: <a href="https://github.com/pirolid/DT-System-Monitor/releases" target="_blank" rel="noopener noreferrer">https://github.com/pirolid/DT-System-Monitor/releases</a>
-- Update manifest: <a href="https://dennis-tech.com/software/visual-system-monitor/version.json" target="_blank" rel="noopener noreferrer">https://dennis-tech.com/software/visual-system-monitor/version.json</a>
-
-The app checks `version.json` on startup (after a short delay) and every 6 hours, or manually from **Settings → Check updates**. When a newer version is available, an update button appears in the title bar and Settings to download the ZIP directly into your `Downloads` folder and verify its SHA-256 checksum when provided.
+A compact Windows desktop monitor for system and network activity.
 
 ## Features
 
-- CPU utilization via Windows system times
-- Per-GPU engine utilization and adapter matching via Windows performance counters and DXGI identifiers
-- NVIDIA GPU temperature via NVML (updates every 2 seconds; 0–100 °C color arc)
-- RAM usage via Windows memory status
-- Fixed drive capacity, throughput, and pagination
-- Network monitoring with live rates, connection checks, ISP speed tests (~25 MB via Cloudflare), diagnostics, incident & speed history, CSV export, plan settings, and Windows startup registration
+- CPU and RAM usage, separate Intel and NVIDIA GPU activity, and NVIDIA GPU temperature
+- Drive capacity and live disk activity
+- Live download and upload rates, connection details, Google and DNS checks, and a rolling 60-second latency chart
+- Internet speed tests with automatic result history and configurable provider speeds
+- Always-on-top and start-with-Windows options
 
-## Requirements
+## Install & Update
 
-- Windows x64
-- <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0" target="_blank" rel="noopener noreferrer">.NET 10 Desktop Runtime</a> (win-x64)
-- Microsoft Edge WebView2 Runtime
-- Windows PowerShell (used to look up hardware names)
+Requires Windows x64, the <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0" target="_blank" rel="noopener noreferrer">.NET 10 Desktop Runtime</a>, and Microsoft Edge WebView2 Runtime.
 
-Settings and history are stored under `%LOCALAPPDATA%\DT System Monitor`.
+Get the ZIP from <a href="https://dennis-tech.com/software/visual-system-monitor/" target="_blank" rel="noopener noreferrer">Dennis Tech</a> or <a href="https://github.com/pirolid/DT-System-Monitor/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>. Extract it to a permanent folder and run `DT-System-Monitor.exe`.
 
-## Install or Update
-
-1. Extract the entire ZIP into a permanent folder.
-2. Run `DT-System-Monitor.exe` (keep the included DLLs, `counters.ps1`, and `ui/` folder together).
-3. Pin the shortcut once to the taskbar; for updates, replace the files at the same path to keep the shortcut intact.
+The app checks for updates automatically. You can also use **Settings → Check for updates**. The update button saves the ZIP to Downloads. To install it, close the app, extract the new files over the existing installation, and relaunch from the same folder.
 
 ## Build & Test
 
@@ -41,6 +25,6 @@ dotnet run --project tests/PersistenceHarness/PersistenceHarness.csproj -c Relea
 dotnet publish src/DTSystemMonitor.csproj -c Release -r win-x64 --no-self-contained -o publish
 ```
 
-## CI/CD Release Workflow
+## CI/CD
 
 Versioned releases are built and published by [the release workflow](.github/workflows/release.yml).
