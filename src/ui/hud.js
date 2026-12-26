@@ -324,7 +324,9 @@ function render(state      ){
     const checkBtn=element("check-update");
     const statusEl=element("update-status");
     const hasUpdate=Boolean(update.availableVersion);
-    titleBtn.hidden=!hasUpdate;
+    const readyToRestart=hasUpdate&&update.downloaded&&!update.downloading;
+    titleBtn.hidden=!hasUpdate||readyToRestart;
+    element("restart").title=readyToRestart?"Install the downloaded ZIP before restarting":"Restart System Monitor";
     dlBtn.hidden=!hasUpdate;
     titleBtn.disabled=update.downloading;
     dlBtn.disabled=update.downloading;
@@ -344,7 +346,7 @@ function render(state      ){
   }
 }
 
-for(const [id,action] of [["pin","pin"],["close","close"],["check","diagnostics"],["speed-test","speed"],["isp-test","speed"],["update-btn","download-update"],["check-update","check-update"],["download-update","download-update"]]){
+for(const [id,action] of [["restart","restart"],["pin","pin"],["close","close"],["check","diagnostics"],["speed-test","speed"],["isp-test","speed"],["update-btn","download-update"],["check-update","check-update"],["download-update","download-update"]]){
   element(id).addEventListener("click",()=>post(action));
 }
 element("drag").addEventListener("pointerdown",event=>{if(event.button===0&&event.target instanceof Element&&!event.target.closest("button"))post("drag")});

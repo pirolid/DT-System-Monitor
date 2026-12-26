@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><PlatformTarget>x64</PlatformTarget>
-    <AssemblyName>DT-Visual-System-Monitor</AssemblyName><VersionPrefix>0.3.2</VersionPrefix><VersionSuffix>beta</VersionSuffix><ApplicationIcon>assets\app.ico</ApplicationIcon>
+    <AssemblyName>DT-Visual-System-Monitor</AssemblyName><VersionPrefix>0.3.4</VersionPrefix><VersionSuffix>beta</VersionSuffix><ApplicationIcon>assets\app.ico</ApplicationIcon>
     <OfficeSdk>$(ProgramW6432)\Microsoft Office\root\Office16\ADDINS\Microsoft Power Query for Excel Integrated\bin</OfficeSdk>
     <LocalWebView2Path Condition="'$(LocalWebView2Path)' == '' and Exists('$(OfficeSdk)\Microsoft.Web.WebView2.WinForms.dll')">$(OfficeSdk)</LocalWebView2Path>
   </PropertyGroup>
