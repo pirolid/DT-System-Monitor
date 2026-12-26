@@ -53,7 +53,7 @@ internal static class Program
         }
         catch (Win32Exception)
         {
-            MessageBox.Show("System Monitor could not restart. Open it again from your shortcut.", "DT Visual System Monitor",
+            MessageBox.Show("System Monitor could not restart. Open it again from your shortcut.", "DT System Monitor",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }

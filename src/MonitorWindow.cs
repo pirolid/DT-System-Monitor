@@ -104,7 +104,7 @@ internal sealed class MonitorWindow : Form
         LoadData();
         speedTests = new SpeedTestHistory(dataPath, settings.LastSpeedTest);
         speed = speedTests.LastSuccessful;
-        Text = $"DT Visual System Monitor {Program.DisplayVersion}";
+        Text = $"DT System Monitor {Program.DisplayVersion}";
         if (Environment.ProcessPath is { } executablePath)
         {
             try { Icon = Icon.ExtractAssociatedIcon(executablePath); }

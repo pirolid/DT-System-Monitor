@@ -1,4 +1,4 @@
-# DT Visual System Monitor v0.2.5 Beta
+# DT System Monitor
 
 A compact Windows system and network monitor built on .NET 10 WinForms and Microsoft Edge WebView2.
 
@@ -26,12 +26,12 @@ The app checks `version.json` on startup (after a short delay) and every 6 hours
 - Microsoft Edge WebView2 Runtime
 - Windows PowerShell (used to look up hardware names)
 
-Settings and history are stored under `%LOCALAPPDATA%\DT Visual System Monitor`.
+Settings and history are stored under `%LOCALAPPDATA%\DT System Monitor`.
 
 ## Install or Update
 
 1. Extract the entire ZIP into a permanent folder.
-2. Run `DT-Visual-System-Monitor.exe` (keep the included DLLs, `counters.ps1`, and `ui/` folder together).
+2. Run `DT-System-Monitor.exe` (keep the included DLLs, `counters.ps1`, and `ui/` folder together).
 3. Pin the shortcut once to the taskbar; for updates, replace the files at the same path to keep the shortcut intact.
 
 ## Build & Test

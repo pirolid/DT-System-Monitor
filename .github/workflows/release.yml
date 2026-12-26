@@ -1,4 +1,4 @@
-name: Release DT Visual System Monitor
+name: Release DT System Monitor
 
 on:
   push:
@@ -51,7 +51,7 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($prefix)) { throw "Missing VersionPrefix in csproj" }
           $version = if ([string]::IsNullOrWhiteSpace($suffix)) { $prefix } else { "$prefix-$suffix" }
           $tag = "v$version"
-          $zipName = "Visual-System-Monitor-$version-win-x64.zip"
+          $zipName = "DT-System-Monitor-$version-win-x64.zip"
           $isPre = if ([string]::IsNullOrWhiteSpace($suffix)) { "false" } else { "true" }
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -76,7 +76,7 @@ jobs:
           ZIP_NAME: ${{ steps.meta.outputs.zip_name }}
         run: |
           $required = @(
-            'release/app/DT-Visual-System-Monitor.exe',
+            'release/app/DT-System-Monitor.exe',
             'release/app/ui/index.html',
             'release/app/counters.ps1',
             'release/app/WebView2Loader.dll'
@@ -138,7 +138,7 @@ jobs:
               echo "Release $TAG already exists; skipping duplicate upload."
             fi
           else
-            args=(release create "$TAG" "release/$ZIP_NAME" "release/version.json" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DT Visual System Monitor $TAG" --generate-notes)
+            args=(release create "$TAG" "release/$ZIP_NAME" "release/version.json" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DT System Monitor $TAG" --generate-notes)
             if [[ "$IS_PRERELEASE" == "true" ]]; then
               args+=(--prerelease)
             fi

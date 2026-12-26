@@ -6,10 +6,10 @@ release/
 mockups/
 
 # Top-level local runtime binaries, shortcut, and copied assets
-/DT-Visual-System-Monitor.*
+/DT-System-Monitor.*
 /Microsoft.Web.WebView2.*.dll
 /WebView2Loader.dll
-/DT Visual System Monitor.lnk
+/DT System Monitor.lnk
 /ui/
 /counters.ps1
 
@@ -17,3 +17,4 @@ mockups/
 /gauge-model-mockup.html
 /gauge-preview-server.py
 /preview-server.py
+/DT-Visual-System-Monitor.*

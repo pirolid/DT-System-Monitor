@@ -138,7 +138,7 @@ public static class OnlineUpdateChecker
         if (string.IsNullOrEmpty(safeVersion))
             throw new InvalidDataException("Invalid update version.");
 
-        string baseName = $"Visual-System-Monitor-{safeVersion}-win-x64.zip";
+        string baseName = $"DT-System-Monitor-{safeVersion}-win-x64.zip";
         string finalPath = ResolveUniquePath(destinationFolder, baseName);
         string tempPath = finalPath + "." + Guid.NewGuid().ToString("N") + ".part";
 
@@ -210,7 +210,7 @@ public static class OnlineUpdateChecker
                 throw new InvalidOperationException("Update redirect target is not allowed.");
 
             using var request = new HttpRequestMessage(HttpMethod.Get, current);
-            request.Headers.UserAgent.ParseAdd("DT-Visual-System-Monitor/1.0");
+            request.Headers.UserAgent.ParseAdd("DT-System-Monitor/1.0");
             var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!IsRedirectStatus(response.StatusCode))
                 return response;
