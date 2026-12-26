@@ -278,3 +278,19 @@ nav button{font-size:9px;white-space:normal}
 .test-log th,.test-log td{text-align:right;padding:7px 3px;border-bottom:1px solid #223b48}
 .test-log th{color:#a7c1cb}
 .test-log :is(th,td):first-child{text-align:left}
+.titlebar .update-btn{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.titlebar .update-btn svg{flex:none}
+#ram-led #ram-used,#disk-led .meter-reading {
+  color:#62e2ca;
+  text-shadow:-1px -1px #080f15,1px -1px #080f15,-1px 1px #080f15,1px 1px #080f15,0 0 3px #080f15;
+}
+#details{background:#060b10}
+#details #settings .d-card{margin:0 0 6px;padding:7px 8px;background:#0d1720;border:1px solid #395361;border-radius:6px}
+#details #settings .d-card:last-child{margin-bottom:0}
+#settings .d-card-head{padding-bottom:4px;border-bottom:1px solid #294552}
+.connection-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 6px;background:#050a0f;border-radius:4px}
+.connection-groups dl{display:grid;grid-template-columns:minmax(0,1fr)}
+.connection-groups dl+dl{border-left:1px solid #294552;padding-left:8px}
+.connection-groups .d-kv{margin:2px 0;justify-content:space-between}
+.connection-groups dd{text-align:right}
+#checks-feedback:empty{display:none}
+#details #latency-chart{height:65px;background:#050a0f}

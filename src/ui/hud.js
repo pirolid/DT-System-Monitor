@@ -182,7 +182,7 @@ function drawHistory(state      ){
   if(!g)return;
   const points=state.timeline;
   const ceiling=Math.max(40,Math.ceil(Math.max(0,...points.flatMap(p=>[p.router??0,p.internet??0]))/20)*20);
-  const w=rect.width,h=rect.height,left=30,right=w-5,base=h-5,top=8;
+  const w=rect.width,h=rect.height,left=30,right=w-5,base=h-16,top=8;
   const cutoff=Date.now()-60000;
   const x=(time       )=>left+(right-left)*Math.max(0,Math.min(1,(new Date(time).getTime()-cutoff)/60000));
   const y=(value       )=>base-(base-top)*value/ceiling;
@@ -192,6 +192,7 @@ function drawHistory(state      ){
     g.fillStyle="#a4c3d5";g.fillText(v+" ms",0,y(v)+1);
     g.strokeStyle="#29465b";g.beginPath();g.moveTo(left,y(v));g.lineTo(right,y(v));g.stroke();
   }
+  g.fillStyle="#a4c3d5";g.fillText("60s ago",left,h-3);g.textAlign="right";g.fillText("Now",right,h-3);g.textAlign="left";
   for(const key of ["router","internet"]         ){
     g.strokeStyle=key==="router"?"#78e9fa":"#b3d8ff";g.lineWidth=1.3;g.beginPath();
     let start=true;
@@ -296,7 +297,7 @@ function render(state      ){
   element("check").disabled=Boolean(state.diagnosticsRunning);
   write("check",state.diagnosticsRunning?"Checking…":"Run checks");
   write("checks-feedback",state.diagnosticsRunning?"Checking Google reachability and DNS…":
-    state.dns ?? "Google tests reachability. DNS checks whether a name resolves to an IP address.");
+    state.dns ?? "");
   element("speed-test").disabled=state.testing;
   write("speed-test",state.testing?"Testing…":"Run Speed Test");
   element("isp-test").disabled=state.testing;
@@ -330,10 +331,10 @@ function render(state      ){
     checkBtn.disabled=update.checking||update.downloading;
     if(update.downloading){
       const label=update.progress!=null?update.progress+"%":"…";
-      titleBtn.textContent=label;
+      write("update-label",label);
       dlBtn.textContent=label;
     }else if(hasUpdate){
-      titleBtn.textContent=update.downloaded?"Downloaded":"v"+update.availableVersion;
+      write("update-label","New v"+update.availableVersion.replace(/-beta$/i," Beta"));
       titleBtn.title=update.downloaded?"Downloaded to Downloads — click to download again":"Download v"+update.availableVersion;
       dlBtn.textContent=update.downloaded?"Re-download":"Download";
     }
@@ -343,7 +344,7 @@ function render(state      ){
   }
 }
 
-for(const [id,action] of [["restart","restart"],["pin","pin"],["close","close"],["check","diagnostics"],["speed-test","speed"],["isp-test","speed"],["update-btn","download-update"],["check-update","check-update"],["download-update","download-update"]]){
+for(const [id,action] of [["pin","pin"],["close","close"],["check","diagnostics"],["speed-test","speed"],["isp-test","speed"],["update-btn","download-update"],["check-update","check-update"],["download-update","download-update"]]){
   element(id).addEventListener("click",()=>post(action));
 }
 element("drag").addEventListener("pointerdown",event=>{if(event.button===0&&event.target instanceof Element&&!event.target.closest("button"))post("drag")});

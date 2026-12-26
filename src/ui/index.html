@@ -11,8 +11,7 @@
 <body>
 <header class="titlebar" id="drag">
   <div class="drag" title="Drag to move"><strong>System Monitor</strong><span class="app-version" id="app-version"></span></div>
-  <button id="restart" title="Restart System Monitor">Restart</button>
-  <button id="update-btn" class="update-btn" hidden title="Download available update">Update</button>
+  <button id="update-btn" class="update-btn" hidden title="Download available update"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/></svg><span id="update-label">New</span></button>
   <span class="titlebar-space" aria-hidden="true"></span>
   <button id="pin" class="title-icon" aria-pressed="false" aria-label="Always on top" title="Pin above other windows">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5-3 1-3 5v3l-1 1-4-4-5 5m5-5-4-4 1-1h3l5-3z"/></svg>
@@ -106,14 +105,13 @@
         <span class="d-pill" id="pill-dns"><i class="d-dot"></i><small>DNS</small><span id="pill-dns-val">—</span></span>
         <button id="check" type="button" class="d-check-btn">Run checks</button>
       </div>
-      <p id="checks-feedback" role="status">Google tests reachability. DNS checks whether a name resolves to an IP address.</p><div class="d-spark-wrap">
+      <p id="checks-feedback" role="status"></p></div><div class="d-card d-spark-wrap">
         <div class="d-spark-head">
-          <span class="d-card-title">Latency over the last minute</span>
+          <span class="d-card-title">Latency</span>
           <span class="d-legend"><span><i class="r"></i>Router</span><span><i class="i"></i>Internet</span></span>
         </div>
         <canvas id="latency-chart" class="d-spark" role="img" aria-label="Router and internet latency over the last 60 seconds"></canvas>
       </div>
-    </div>
   </div>
   <div class="tab" id="speedtest" hidden>
   <div class="test-start"><button id="speed-test" type="button">Run Speed Test</button>

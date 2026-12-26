@@ -87,7 +87,6 @@ internal sealed class NativeHud : Panel
             Location = new(10, 4), Size = new(TextRenderer.MeasureText($"Network Monitor {Program.DisplayVersion}", Font).Width + 4, 27), Cursor = Cursors.SizeAll };
         title.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) send("drag", null); };
         Controls.Add(title);
-        AddButton(this, "Restart", title.Right + 4, 4, 55, () => send("restart", null));
         pin = AddButton(this, "\uE718", MonitorWindow.HudWidth - 110, 4, 25, () => send("pin", null));
         expand = AddButton(this, "\uE713", MonitorWindow.HudWidth - 81, 4, 25, () =>
         {
