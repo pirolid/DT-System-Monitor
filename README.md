@@ -2,6 +2,8 @@
 
 A compact Windows desktop monitor for system and network activity.
 
+<img width="507" height="367" alt="image" src="https://github.com/user-attachments/assets/9ce68a03-9d2d-420d-bcfc-e06a13463235" />
+
 ## Features
 
 - CPU and RAM usage, separate Intel and NVIDIA GPU activity, and NVIDIA GPU temperature
