@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
@@ -157,11 +158,38 @@ internal sealed class NetworkMonitor
         timeout.CancelAfter(4000);
         try
         {
-            var result = await Dns.GetHostAddressesAsync("speed.cloudflare.com", timeout.Token);
-            return result.Length > 0 ? "Resolved speed.cloudflare.com" : "No addresses returned";
+            var result = await Dns.GetHostAddressesAsync("www.google.com", timeout.Token);
+            return result.Length > 0 ? "Resolved www.google.com" : "No addresses returned";
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { return "Lookup timed out"; }
         catch (SocketException) { return "Lookup failed"; }
+    }
+
+    private static readonly HttpClient ExternalIpClient = new() { Timeout = TimeSpan.FromSeconds(4) };
+
+    public static async Task<string?> ExternalIpAsync(CancellationToken cancel)
+    {
+        try
+        {
+            string trace = await ExternalIpClient.GetStringAsync("https://1.1.1.1/cdn-cgi/trace", cancel);
+            foreach (string line in trace.Split('\n'))
+            {
+                if (!line.StartsWith("ip=", StringComparison.OrdinalIgnoreCase)) continue;
+                string candidate = line[3..].Trim();
+                if (IPAddress.TryParse(candidate, out var parsed)) return parsed.ToString();
+            }
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or OperationCanceledException && !cancel.IsCancellationRequested) { }
+
+        try
+        {
+            using var response = await ExternalIpClient.GetAsync("https://api.ipify.org", HttpCompletionOption.ResponseHeadersRead, cancel);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > 64) return null;
+            string body = (await response.Content.ReadAsStringAsync(cancel)).Trim();
+            return IPAddress.TryParse(body, out var parsed) ? parsed.ToString() : null;
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or OperationCanceledException && !cancel.IsCancellationRequested)
+        { return null; }
     }
 }
 

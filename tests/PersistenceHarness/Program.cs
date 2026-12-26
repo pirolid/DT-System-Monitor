@@ -4,7 +4,7 @@ using DTNetworkMonitor;
 namespace DTNetworkMonitor
 {
     public sealed record WindowPosition(int X, int Y);
-    public sealed record Preferences(double? PlanDown = null, double? PlanUp = null, bool Pinned = true, WindowPosition? Position = null, SpeedResult? LastSpeedTest = null);
+    public sealed record Preferences(double? PlanDown = 300, double? PlanUp = 50, bool Pinned = true, WindowPosition? Position = null, SpeedResult? LastSpeedTest = null);
     public sealed record Incident(DateTimeOffset Time, string Type, string Message, string? Context);
     public sealed record SpeedResult(double Download, double Upload, double? Idle, double? Loaded, DateTimeOffset Time);
 }
@@ -31,6 +31,8 @@ internal static class Program
         historyB.Record(new(now.AddSeconds(1),"Failed"));
         var restored=new SpeedTestHistory(root,null);
         Check(restored.Entries.Count==2 && restored.LastSuccessful?.Download==100 && !restored.Page(0).SaveFailed,"speed history merges and survives reopening");
+        Check(restored.TogglePinned(now) && new SpeedTestHistory(root,null).Entries.First(e=>e.Time==now).Pinned,"speed result pin persists across reopening");
+        Check(new SpeedTestHistory(root,null).TogglePinned(now) && !new SpeedTestHistory(root,null).Entries.First(e=>e.Time==now).Pinned,"speed result unpin persists across reopening");
         var historyPath=Path.Combine(root,"speed-tests.json");File.WriteAllText(historyPath,"{invalid");
         var corruptHistory=new SpeedTestHistory(root,null);corruptHistory.Record(new(now.AddSeconds(2),"Failed"));
         Check(corruptHistory.Page(0).SaveFailed && File.ReadAllText(historyPath)=="{invalid","corrupt speed history preserved and reported");

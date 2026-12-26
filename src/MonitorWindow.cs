@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.WinForms;
 namespace DTNetworkMonitor;
 
 public sealed record WindowPosition(int X, int Y);
-public sealed record Preferences(double? PlanDown = null, double? PlanUp = null, bool Pinned = true,
+public sealed record Preferences(double? PlanDown = 300, double? PlanUp = 50, bool Pinned = true,
     WindowPosition? Position = null, SpeedResult? LastSpeedTest = null);
 public sealed record Incident(DateTimeOffset Time, string Type, string Message, string? Context);
 public sealed record LatencyPoint(DateTimeOffset Time, double? Router, double? Internet);
@@ -59,6 +59,9 @@ internal sealed class MonitorWindow : Form
     private SpeedTestProgress speedPreview;
     private bool ready;
     private string? dns;
+    private bool diagnosticsRunning;
+    private string? externalIp;
+    private bool fetchingExternalIp;
     private SpeedResult? speed;
     private readonly SpeedTestHistory speedTests;
     private int speedHistoryIndex;
@@ -287,11 +290,13 @@ internal sealed class MonitorWindow : Form
                             sample.Adapter?.Type);
                     lastAdapter = sample.Adapter?.Id;
                     probes = null;
+                    externalIp = null;
                     timeline.Clear();
                     misses = 0;
                     successes = 0;
                     interruption = null;
                     warning = null;
+                    if (sample.Adapter is not null) _ = RefreshExternalIpAsync();
                 }
                 hasSample = true;
                 reading = sample;
@@ -350,7 +355,7 @@ internal sealed class MonitorWindow : Form
                                 finally { locked?.Dispose(); }
                             }
                             drivePaging = await check.ExecuteScriptAsync("(()=>{const next=document.getElementById('drive-next');if(next.hidden)return 'single page';const before=document.getElementById('drive-page').textContent;next.click();const after=document.getElementById('drive-page').textContent;return before+' -> '+after})()");
-                            panels = await check.ExecuteScriptAsync("(()=>{if(document.getElementById('details').hidden)document.getElementById('expand').click();const ids=['overview','diagnostics','incidents','settings'];return JSON.stringify(ids.map(id=>{document.querySelector(`[data-tab=\"${id}\"]`).click();return !document.getElementById(id).hidden}));})()");
+                            panels = await check.ExecuteScriptAsync("(()=>{if(document.getElementById('details').hidden)document.getElementById('expand').click();const ids=['settings','speedtest'];return JSON.stringify(ids.map(id=>{document.querySelector(`[data-tab=\"${id}\"]`).click();return !document.getElementById(id).hidden}));})()");
                         }
                         if (fallback is not null)
                         {
@@ -523,16 +528,30 @@ internal sealed class MonitorWindow : Form
                 break;
             }
             case "diagnostics":
-                _ = ProbeConnection();
+                if (diagnosticsRunning) break;
+                diagnosticsRunning = true;
+                SendState();
+                _ = RefreshExternalIpAsync();
                 try
                 {
+                    var probeTask = ProbeConnection();
                     dns = await NetworkMonitor.DnsAsync(lifetime.Token);
+                    await probeTask;
                     SendState();
                 }
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+                finally { diagnosticsRunning = false; SendState(); }
                 break;
             case "speed":
                 await RunSpeedTest();
+                break;
+            case "pin-speed":
+                if (payload.TryGetProperty("time", out var timeProp) && timeProp.ValueKind == JsonValueKind.String &&
+                    DateTimeOffset.TryParse(timeProp.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var speedTime))
+                {
+                    speedTests.TogglePinned(speedTime);
+                    SendState();
+                }
                 break;
             case "speed-history":
                 if (payload.TryGetProperty("offset", out var offset) && offset.ValueKind == JsonValueKind.Number &&
@@ -740,13 +759,28 @@ internal sealed class MonitorWindow : Form
         return $"Router {Show(probes?.Gateway)} | Cloudflare {Show(probes?.A)} | Google {Show(probes?.B)}";
     }
 
+    private async Task RefreshExternalIpAsync()
+    {
+        if (smoke || smokeNative || fetchingExternalIp || IsDisposed) return;
+        fetchingExternalIp = true;
+        try
+        {
+            string? ip = await NetworkMonitor.ExternalIpAsync(lifetime.Token);
+            if (IsDisposed) return;
+            externalIp = ip;
+            SendState();
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally { fetchingExternalIp = false; }
+    }
+
     private void SendState()
     {
         if (!ready || IsDisposed) return;
         EnsurePinned();
         var down = GaugeColumn.Create(settings.PlanDown, testing ? speedPreview.Download : speed?.Download, reading.Download);
         var up = GaugeColumn.Create(settings.PlanUp, testing ? speedPreview.Upload : speed?.Upload, reading.Upload);
-        int height = CompactHeight;
+        int height = CompactHeight + SpeedTestRowHeight * ((down.ShowSpeedTest ? 1 : 0) + (up.ShowSpeedTest ? 1 : 0));
         bool changedHeight = height != compactHeight;
         compactHeight = height;
         var speedHistory = speedTests.Page(speedHistoryIndex);
@@ -760,6 +794,7 @@ internal sealed class MonitorWindow : Form
         }
         if (view.CoreWebView2 is not { } web) return;
         if (changedHeight) ResizeHud(expanded);
+        var speedEntries = speedTests.Entries.Where(entry => entry.Result is not null).ToArray();
         var update = new
         {
             availableVersion = availableUpdate?.Version,
@@ -771,7 +806,7 @@ internal sealed class MonitorWindow : Form
         };
         web.PostWebMessageAsJson(JsonSerializer.Serialize(new
         {
-            version = Program.DisplayVersion, system = system.Read(), reading, probes, settings = visibleSettings, warning = warning ?? settingsError ?? incidentError, planNotice, planRequestId, hasSample, dns, speed, speedError, testing, down, up, incidents, timeline, speedHistory, startWithWindows, startupAvailable = startup is not null, update
+            version = Program.DisplayVersion, system = system.Read(), reading, probes, settings = visibleSettings, warning = warning ?? settingsError ?? incidentError, planNotice, planRequestId, hasSample, dns, diagnosticsRunning, externalIp, speed, speedError, testing, down, up, incidents, timeline, speedHistory, speedEntries, speedSaveFailed = speedTests.SaveFailed, startWithWindows, startupAvailable = startup is not null, update
         }, Json));
     }
 
@@ -791,7 +826,14 @@ internal sealed class MonitorWindow : Form
 
     private void LoadData()
     {
-        if (settingsStore.TryRead(out var saved)) settings = saved ?? settings;
+        if (settingsStore.TryRead(out var saved))
+        {
+            settings = saved is null
+                ? new Preferences()
+                : saved.PlanDown is null && saved.PlanUp is null
+                    ? saved with { PlanDown = 300, PlanUp = 50 }
+                    : saved;
+        }
         else settingsError = "Settings could not be read. Check the settings file and folder access.";
         if (incidentStore.TryRead(out var journal)) incidents.AddRange(journal);
         else incidentError = "Incident log could not be read or saved.";

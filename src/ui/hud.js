@@ -210,16 +210,58 @@ function drawHistory(state      ){
   }
   g.stroke();
 }
-function reportProbe(value                ){
-  return value===undefined?"Pending":value.ms===null?value.status:ms(value.ms)+" · "+value.status;
+function updatePill(id, valId, probe){
+  const pill=element(id);
+  const val=element(valId);
+  if(!probe){pill.className="d-pill pending";val.textContent="—";return;}
+  if(probe.ms!==null&&probe.ms!==undefined){
+    const rounded=Math.round(probe.ms);
+    pill.className=rounded>=100?"d-pill warn":"d-pill";
+    val.textContent=rounded+"ms";
+  }else{
+    pill.className="d-pill bad";
+    val.textContent="Err";
+  }
 }
 
+function shortTime(iso){
+  return new Date(iso).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+}
+function renderSpeedTab(state) {
+  const note = element("speed-result");
+  note.textContent = state.testing ? "Measuring your connection…" : state.speedError ?? "";
+  note.hidden = !note.textContent;
+  const list = element("speed-list");
+  list.replaceChildren();
+  for (const entry of (state.speedEntries ?? []).filter(entry => entry.result).slice(0, 5)) {
+    const result = entry.result;
+    const row = list.insertRow();
+    const time = new Date(entry.time);
+    for (const value of [
+      time.toLocaleDateString([], {month:"numeric",day:"numeric"}) + " · " + shortTime(entry.time),
+      number(result.download) + " Mbps",
+      number(result.upload) + " Mbps",
+      result.idle == null ? "—" : Math.round(result.idle) + " ms"
+    ]) row.insertCell().textContent = value;
+  }
+  if (!list.rows.length) {
+    const cell = list.insertRow().insertCell();
+    cell.colSpan = 4;
+    cell.textContent = "No speed tests yet";
+  }
+  const error = element("speed-history-error");
+  error.hidden = !state.speedSaveFailed;
+  error.textContent = state.speedSaveFailed ? "Could not save test history." : "";
+}
 function render(state      ){
-  if(previous?.version!==state.version)write("app-version",state.version);
+  if(previous?.version!==state.version){
+    write("app-version",state.version);
+    write("settings-version",state.version);
+  }
   previous=state;
-  document.documentElement.style.setProperty('--system-height', (95 - 20 * ((state.down?.showSpeedTest?1:0)+(state.up?.showSpeedTest?1:0))) + 'px');
+  document.documentElement.style.setProperty('--system-height', '95px');
   renderSystem(state.system);
-  if(expanded)drawHistory(state);
+  if(expanded&&!element("settings").hidden)drawHistory(state);
   const {reading,probes,settings}=state;
   const startup=element                  ("start-with-windows");
   startup.checked=state.startWithWindows;
@@ -231,6 +273,7 @@ function render(state      ){
   write("status",status);
   element("status").classList.toggle("warn",Boolean(state.warning||state.hasSample&&!adapter));
   write("adapter-type",adapter?.type??"—");
+  write("overview-adapter-type",adapter?.type??"—");
   updatePing(0,"router",probes?.gateway.ms);
   updatePing(1,"internet",internet);
   write("notice",Date.now()<markerUntil?"Buffering marker saved":state.speedError??(state.testing?"Measuring ISP speed…":state.speed?"Last test "+number(state.speed.download)+" / "+number(state.speed.upload)+" Mbps":""));
@@ -242,20 +285,25 @@ function render(state      ){
   write("adapter-name",adapter?.name??"—");
   write("ip",adapter?.address??"—");
   write("gateway",adapter?.gateway??"—");
-  write("dns-servers",adapter?.dns.join(", ")||"—");
+  write("external-ip",state.externalIp??"—");
   write("link",adapter?.linkMbps==null?"—":number(adapter.linkMbps)+" Mbps");
-  write("gateway-check",reportProbe(probes?.gateway));
-  write("cloudflare-check",reportProbe(probes?.a));
-  write("google-check",reportProbe(probes?.b));
-  write("dns-result",state.dns??"Run checks");
-  element                   ("speed-test").disabled=state.testing;
-  element                   ("isp-test").disabled=state.testing;
-  write("isp-test",state.testing?"Testing ISP speed…":"Speed Test");
-  write("speed-result",state.testing?"Measuring connection to Cloudflare…":state.speedError??(state.speed?
-    "Download "+number(state.speed.download)+" Mbps · Upload "+number(state.speed.upload)+" Mbps. Idle "+ms(state.speed.idle)+" · under test "+ms(state.speed.loaded)+".":
-    "Speed test uses a Cloudflare endpoint and transfers approximately 25 MB."));
+  updatePill("pill-ggl","pill-ggl-val",probes?.b);
+  const dnsPill=element("pill-dns"),dnsVal=element("pill-dns-val");
+  if(!state.dns){dnsPill.className="d-pill pending";dnsVal.textContent="—";}
+  else if(/^Resolved/i.test(state.dns)){dnsPill.className="d-pill";dnsVal.textContent="Resolved";}
+  else{dnsPill.className="d-pill bad";dnsVal.textContent="Failed";}
 
-  updateSpeedHistory(state.speedHistory);
+  element("check").disabled=Boolean(state.diagnosticsRunning);
+  write("check",state.diagnosticsRunning?"Checking…":"Run checks");
+  write("checks-feedback",state.diagnosticsRunning?"Checking Google reachability and DNS…":
+    state.dns ?? "Google tests reachability. DNS checks whether a name resolves to an IP address.");
+  element("speed-test").disabled=state.testing;
+  write("speed-test",state.testing?"Testing…":"Run Speed Test");
+  element("isp-test").disabled=state.testing;
+  write("isp-test",state.testing?"Testing ISP speed…":"Speed Test");
+
+  renderSpeedTab(state);
+
   const planStatus=element('plan-save-status');
   planStatus.textContent=state.planNotice??'';
   planStatus.hidden=!state.planNotice;
@@ -264,14 +312,10 @@ function render(state      ){
   const nextPlan=JSON.stringify([settings.planDown,settings.planUp]);
   if(!planDirty && planKey!==nextPlan){
     planKey=nextPlan;
-    element                  ("plan-down").value=settings.planDown?.toString()??"";
-    element                  ("plan-up").value=settings.planUp?.toString()??"";
+    element("plan-down").value=settings.planDown?.toString()??"300";
+    element("plan-up").value=settings.planUp?.toString()??"50";
   }
-  const nextEvents=JSON.stringify(state.incidents);
-  if(eventKey!==nextEvents){
-    eventKey=nextEvents;
-    renderIncidents(state.incidents);
-  }
+
   const update=state.update;
   if(update){
     const titleBtn=element("update-btn");
@@ -293,60 +337,13 @@ function render(state      ){
       titleBtn.title=update.downloaded?"Downloaded to Downloads — click to download again":"Download v"+update.availableVersion;
       dlBtn.textContent=update.downloaded?"Re-download":"Download";
     }
-    statusEl.textContent=update.status??"";
+    const updText=update.status??"Up to date";
+    statusEl.textContent=updText;
+    statusEl.className="d-upd-msg"+(hasUpdate?" avail":update.checking?" idle":"");
   }
 }
 
-function updateSpeedHistory(page                 ){
-  const {index,count,entry,saveFailed}=page;
-  element                   ("speed-newer").disabled=index===0;
-  element                   ("speed-older").disabled=index+1>=count;
-  element                   ("speed-export").disabled=count===0;
-  write("speed-page",count>0?(index+1)+" / "+count:"");
-  let text=entry?new Date(entry.time).toLocaleString()+" · "+entry.status:"No ISP tests recorded.";
-  if(entry?.result){
-    const {download,upload,idle,loaded}=entry.result;
-    text+=" · ↓ "+number(download)+" / ↑ "+number(upload)+" Mbps · "+ms(idle)+" idle · "+ms(loaded)+" loaded";
-  }
-  const summary=element("speed-entry");
-  if(summary.textContent!==text)summary.textContent=text;
-  const error=element("speed-history-error");
-  error.hidden=!saveFailed;
-  if(saveFailed&&error.textContent==="")error.textContent="Speed test history could not be read or saved.";
-}
-
-for(const [id,offset] of [["speed-newer",-1],["speed-older",1]]         ){
-  element(id).addEventListener("click",()=>post("speed-history",{offset}));
-}
-element("speed-export").addEventListener("click",()=>post("export-speed"));
-
-function renderIncidents(incidents           ){
-  const pages=Math.max(1,Math.ceil(incidents.length/incidentsPerPage));
-  incidentPage=Math.max(0,Math.min(pages-1,incidentPage));
-  element                   ("newer").disabled=incidentPage===0;
-  element                   ("older").disabled=incidentPage+1>=pages;
-  write("page-number",(incidentPage+1)+" / "+pages);
-  const log=element("events");
-  log.replaceChildren();
-  if(!incidents.length)log.textContent="No incidents recorded.";
-  for(const incident of incidents.slice(incidentPage*incidentsPerPage,(incidentPage+1)*incidentsPerPage)){
-    const item=document.createElement("article");item.className="entry";
-    const time=document.createElement("time");time.dateTime=incident.time;
-    time.textContent=new Date(incident.time).toLocaleString()+" · "+incident.type;
-    const label=document.createElement("div");label.textContent=incident.message;
-    item.append(time,label);
-    if(incident.context){const context=document.createElement("small");context.textContent=incident.context;item.append(context);}
-    log.append(item);
-  }
-}
-for(const [id,delta] of [["newer",-1],["older",1]]         ){
-  element(id).addEventListener("click",()=>{
-    incidentPage+=delta;
-    if(previous)renderIncidents(previous.incidents);
-  });
-}
-
-for(const [id,action] of [["restart","restart"],["pin","pin"],["close","close"],["check","diagnostics"],["speed-test","speed"],["isp-test","speed"],["export","export"],["update-btn","download-update"],["check-update","check-update"],["download-update","download-update"]]){
+for(const [id,action] of [["restart","restart"],["pin","pin"],["close","close"],["check","diagnostics"],["speed-test","speed"],["isp-test","speed"],["update-btn","download-update"],["check-update","check-update"],["download-update","download-update"]]){
   element(id).addEventListener("click",()=>post(action));
 }
 element("drag").addEventListener("pointerdown",event=>{if(event.button===0&&event.target instanceof Element&&!event.target.closest("button"))post("drag")});
@@ -357,7 +354,7 @@ element("expand").addEventListener("click",()=>{
   element("expand").setAttribute("aria-expanded",String(expanded));
   element("expand").title=expanded?"Hide settings and details":"Show settings and details";
   post("expand",{open:expanded});
-  if(expanded&&previous)drawHistory(previous);
+  if(expanded&&previous&&!element("settings").hidden)drawHistory(previous);
 });
 element("mark").addEventListener("click",()=>{markerUntil=Date.now()+4000;post("mark")});
 for(const id of ['plan-down','plan-up']) element(id).addEventListener('input',()=>{
@@ -380,7 +377,8 @@ for(const button of document.querySelectorAll                   ("[data-tab]")){
       tab.setAttribute("aria-current",String(active));
       element(tab.dataset.tab ).hidden=!active;
     }
-    if(previous&&button.dataset.tab==="overview")drawHistory(previous);
+    if(previous&&button.dataset.tab==="settings")drawHistory(previous);
+    if(previous&&button.dataset.tab==="speedtest"){lastSpeedRenderKey="";renderSpeedTab(previous);}
   });
 }
 (window                                   ).hudSmoke=()=>{
@@ -438,6 +436,3 @@ function renderSystem(s){
  fill('ram-led',s.ram,100);if(s.disk!=null)totalDiskPeak=Math.max(totalDiskPeak,s.disk);fill('disk-led',s.disk,totalDiskPeak);write('disk-max',totalDiskPeak.toFixed(0));write('disk-value',s.disk==null?'—':s.disk.toFixed(1));
  const container=element('drives');const card=container.parentElement;const perPage=Math.max(1,Math.floor((card.clientHeight-14)/18));const pages=Math.max(1,Math.ceil(s.drives.length/perPage));drivePage=Math.max(0,Math.min(drivePage,pages-1));element('drive-page').textContent=pages>1?(drivePage+1)+'/'+pages:'';element('drive-prev').hidden=pages<=1;element('drive-next').hidden=pages<=1;element('drive-prev').disabled=drivePage===0;element('drive-next').disabled=drivePage===pages-1;container.replaceChildren();for(const d of s.drives.slice(drivePage*perPage,(drivePage+1)*perPage)){let row=document.createElement('div');row.className='drive';let label=document.createElement('span');label.className='drive-name';label.textContent=d.name;let bar=document.createElement('div');bar.className='drive-size';let progress=document.createElement('i');progress.style.width=(d.total?100*d.used/d.total:0)+'%';let caption=document.createElement('span');caption.textContent=byteSize(d.used)+' / '+byteSize(d.total);bar.append(progress,caption);let activity=document.createElement('div');activity.className='drive-activity';activity.title=d.rate==null?'Activity unavailable':d.rate.toFixed(1)+' MB/s';drivePeak[d.name]=Math.max(drivePeak[d.name]||1,d.rate||0);let count=d.rate==null?0:Math.round(Math.min(1,d.rate/drivePeak[d.name])*16);for(let i=0;i<16;i++){let led=document.createElement('i');led.className=i<count?'on':'';activity.append(led)}row.append(label,bar,activity);container.append(row)}
 }
-
-
-

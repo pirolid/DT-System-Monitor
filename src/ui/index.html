@@ -48,52 +48,82 @@
   <div class="status"><span id="status" role="status">Reading connection.</span><span id="notice" role="status"></span><span id="adapter-type"></span></div></div><div class="vertical-meter"><span>DISKS</span><small id="disk-max">—</small><div class="vertical-led continuous-meter" id="disk-led"><span class="meter-fill"></span><span class="meter-reading"><b id="disk-value">—</b> MB/s</span></div></div></div>
 </section>
 <section id="details" hidden>
-  <nav aria-label="Details">
-    <button data-tab="overview" aria-current="true">Overview</button>
-    <button data-tab="diagnostics">Diagnostics</button>
-    <button data-tab="incidents">Incident log</button>
-    <button data-tab="settings">Settings</button>
+  <nav class="d-tabs" aria-label="Details">
+    <button type="button" data-tab="settings" aria-current="true">Settings</button>
+    <button type="button" data-tab="speedtest">Speed Test</button>
   </nav>
-  <div class="tab" id="overview">
-    <dl><dt>Adapter</dt><dd id="adapter-name">—</dd><dt>Local IP</dt><dd id="ip">—</dd><dt>Gateway</dt><dd id="gateway">—</dd>
-      <dt>DNS servers</dt><dd id="dns-servers">—</dd><dt>Adapter link speed</dt><dd id="link">—</dd></dl>
-    <div class="latency-legend"><span>Router</span> · <span>Internet</span> · <span>Buffering marker</span> · Last 60s</div>
-    <canvas id="latency-chart" role="img" aria-label="Router and internet latency over the last 60 seconds"></canvas>
-    <p>The labels above the LEDs mark session peaks.</p>
-  </div>
-  <div class="tab" id="diagnostics" hidden>
-    <dl><dt>Router · ICMP</dt><dd id="gateway-check">Pending</dd><dt>Cloudflare · TCP 443</dt><dd id="cloudflare-check">Pending</dd>
-      <dt>Google · TCP 443</dt><dd id="google-check">Pending</dd><dt>DNS lookup</dt><dd id="dns-result">Run checks</dd></dl>
-    <div class="buttons"><button id="check">Run checks</button><button id="speed-test">Test ISP Speed</button></div>
-    <p id="speed-result" role="status">Speed test uses a Cloudflare endpoint and transfers approximately 25 MB.</p>
-    <div class="buttons log-actions" role="group" aria-label="ISP test history">
-      <button id="speed-newer" disabled>Newer</button><button id="speed-older" disabled>Older</button>
-      <span id="speed-page"></span><button id="speed-export" disabled>Export CSV</button>
+  <div class="tab" id="settings">
+    <div class="d-card">
+      <div class="d-settings-top">
+        <label class="d-switch-label">
+          <input id="start-with-windows" type="checkbox">
+          <span class="d-switch-track" aria-hidden="true"></span>
+          <span>Start with Windows</span>
+        </label>
+        <span class="d-ver-badge" id="settings-version">—</span>
+      </div>
+      <div class="d-update-strip">
+        <span class="d-upd-msg" id="update-status" role="status">Up to date</span>
+        <button id="check-update" type="button">Check for updates</button>
+        <button id="download-update" type="button" hidden>Download</button>
+      </div>
     </div>
-    <p id="speed-entry" aria-live="polite">No ISP tests recorded.</p>
-    <p id="speed-history-error" role="status" hidden></p>
-  </div>
-  <div class="tab" id="incidents" hidden>
-    <div class="buttons log-actions">
-      <button id="newer" disabled>Newer</button><button id="older" disabled>Older</button>
-      <span id="page-number" aria-live="polite">1 / 1</span><button id="export">Export CSV</button>
+    <div class="d-card">
+      <div class="d-card-head">
+        <span class="d-card-title">Expected speeds from your provider</span>
+        <span class="d-card-sub"></span>
+      </div>
+      <form class="d-plan-row" id="plan-form">
+        <label class="d-plan-field">Download
+          <span class="d-plan-input"><input id="plan-down" type="number" min="0.1" max="1000000" step="any" placeholder="300"><span>Mbps</span></span>
+        </label>
+        <label class="d-plan-field">Upload
+          <span class="d-plan-input"><input id="plan-up" type="number" min="0.1" max="1000000" step="any" placeholder="50"><span>Mbps</span></span>
+        </label>
+        <button type="submit" class="d-btn-primary">Save</button>
+      </form>
+      <p id="plan-save-status" class="d-plan-status" role="status" aria-live="polite" hidden></p>
     </div>
-    <div id="events"></div>
+    <div class="d-card">
+      <div class="d-card-head">
+        <span class="d-card-title">Connection</span>
+
+      </div>
+      <div class="connection-groups">
+  <dl aria-label="Network addresses">
+    <div class="d-kv"><dt>Local IP</dt><dd id="ip">—</dd></div>
+    <div class="d-kv"><dt>Gateway</dt><dd id="gateway">—</dd></div>
+    <div class="d-kv"><dt>External IP</dt><dd id="external-ip">—</dd></div>
+  </dl>
+  <dl aria-label="Network adapter">
+    <div class="d-kv"><dt>Adapter</dt><dd id="adapter-name">—</dd></div>
+    <div class="d-kv"><dt>Link speed</dt><dd id="link">—</dd></div>
+    <div class="d-kv"><dt>Connection type</dt><dd id="overview-adapter-type">—</dd></div>
+  </dl>
+</div>
+      <div class="d-health-row">
+        <span class="d-pill" id="pill-ggl"><i class="d-dot"></i><small>Google</small><span id="pill-ggl-val">—</span></span>
+        <span class="d-pill" id="pill-dns"><i class="d-dot"></i><small>DNS</small><span id="pill-dns-val">—</span></span>
+        <button id="check" type="button" class="d-check-btn">Run checks</button>
+      </div>
+      <p id="checks-feedback" role="status">Google tests reachability. DNS checks whether a name resolves to an IP address.</p><div class="d-spark-wrap">
+        <div class="d-spark-head">
+          <span class="d-card-title">Latency over the last minute</span>
+          <span class="d-legend"><span><i class="r"></i>Router</span><span><i class="i"></i>Internet</span></span>
+        </div>
+        <canvas id="latency-chart" class="d-spark" role="img" aria-label="Router and internet latency over the last 60 seconds"></canvas>
+      </div>
+    </div>
   </div>
-  <div class="tab" id="settings" hidden>
-    <form id="plan-form">
-      <label>ISP plan download (Mbps)<input id="plan-down" type="number" min="0.1" max="1000000" step="any" placeholder="Unknown"></label>
-      <label>ISP plan upload (Mbps)<input id="plan-up" type="number" min="0.1" max="1000000" step="any" placeholder="Unknown"></label>
-      <button type="submit">Save plan speeds</button>
-      <p id="plan-save-status" role="status" aria-live="polite" hidden></p>
-    </form>
-    <label class="startup-option"><input id="start-with-windows" type="checkbox"> Start with Windows</label>
-    <div class="update-row"><span id="update-status">Up to date</span><button id="check-update" type="button">Check updates</button><button id="download-update" type="button" hidden>Download</button></div>
-    <p>Use the rates listed by your ISP. Leave a direction blank when its plan speed is unknown.</p>
-  </div>
-</section>
+  <div class="tab" id="speedtest" hidden>
+  <div class="test-start"><button id="speed-test" type="button">Run Speed Test</button>
+  <p id="speed-result" role="status" hidden></p></div>
+  <table class="test-log" aria-label="Recent speed test results">
+    <thead><tr><th scope="col">Tested</th><th scope="col">Download</th><th scope="col">Upload</th><th scope="col">Latency</th></tr></thead>
+    <tbody id="speed-list"></tbody>
+  </table>
+  <p id="speed-history-error" role="status" hidden></p>
+</div></section>
 </main>
 </body>
 </html>
-
-

@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace DTNetworkMonitor;
 
-internal sealed record SpeedTestEntry(DateTimeOffset Time, string Status, SpeedResult? Result = null);
+internal sealed record SpeedTestEntry(DateTimeOffset Time, string Status, SpeedResult? Result = null, bool Pinned = false);
 internal sealed record SpeedHistoryPage(int Index, int Count, SpeedTestEntry? Entry, bool SaveFailed);
 
 internal sealed class SpeedTestHistory
@@ -31,6 +31,7 @@ internal sealed class SpeedTestHistory
 
     public SpeedResult? LastSuccessful => current.LastSuccessful;
     public IReadOnlyList<SpeedTestEntry> Entries => current.Entries;
+    public bool SaveFailed => saveFailed;
 
     public SpeedHistoryPage Page(int index)
     {
@@ -72,6 +73,55 @@ internal sealed class SpeedTestHistory
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
     }
 
+    public bool TogglePinned(DateTimeOffset time)
+    {
+        var match = current.Entries.FirstOrDefault(entry => entry.Time == time && entry.Result is not null);
+        if (match is null) return false;
+        bool targetPinned = !match.Pinned;
+        saveFailed = true;
+        try
+        {
+            using var mutex = new Mutex(false, lockName);
+            try
+            {
+                if (!mutex.WaitOne(TimeSpan.FromMilliseconds(500))) return false;
+            }
+            catch (AbandonedMutexException) { }
+            try
+            {
+                if (!TryRead(out var existing)) return false;
+                var merged = Merge(current, existing);
+                bool found = false;
+                var updated = merged.Entries.Select(entry =>
+                {
+                    if (entry.Time == time && entry.Result is not null)
+                    {
+                        found = true;
+                        return entry with { Pinned = targetPinned };
+                    }
+                    return entry;
+                }).ToArray();
+                if (!found) { saveFailed = false; return false; }
+                current = new(merged.LastSuccessful, updated);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                string temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllText(temporary, JsonSerializer.Serialize(current, Json));
+                    File.Move(temporary, file, overwrite: true);
+                }
+                finally
+                {
+                    try { File.Delete(temporary); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+                }
+                saveFailed = false;
+                return true;
+            }
+            finally { mutex.ReleaseMutex(); }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
+    }
+
     private bool TryRead(out Snapshot snapshot)
     {
         snapshot = new(null, []);
@@ -101,7 +151,10 @@ internal sealed class SpeedTestHistory
 
     private static Snapshot Merge(Snapshot first, Snapshot second) => new(
         Newer(first.LastSuccessful, second.LastSuccessful),
-        first.Entries.Concat(second.Entries).Distinct().OrderByDescending(entry => entry.Time).Take(MaxEntries).ToArray());
+        first.Entries.Concat(second.Entries)
+            .GroupBy(entry => (entry.Time, entry.Status))
+            .Select(group => group.First() with { Pinned = group.Any(item => item.Pinned) })
+            .OrderByDescending(entry => entry.Time).Take(MaxEntries).ToArray());
 
     private static SpeedResult? Newer(SpeedResult? first, SpeedResult? second) =>
         second is not null && (first is null || second.Time > first.Time) ? second : first;
