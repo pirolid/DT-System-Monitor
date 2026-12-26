@@ -43,9 +43,4 @@ dotnet publish src/DTSystemMonitor.csproj -c Release -r win-x64 --no-self-contai
 
 ## CI/CD Release Workflow
 
-Pushing changes under `src/`, `tests/`, or `.github/workflows/release.yml` to `main` triggers `.github/workflows/release.yml`:
-
-1. Runs `PersistenceHarness` tests and publishes the Windows x64 package.
-2. Zips the build, computes its SHA-256 hash, and generates `version.json`.
-3. Creates a GitHub Release (`v<version>`) with the ZIP and `version.json`.
-4. When `FTP_SERVER`, `FTP_USERNAME`, and `FTP_PASSWORD` repository secrets are configured, uploads the ZIP and `version.json` to `dennis-tech.com` over FTPES.
+Versioned releases are built and published by [the release workflow](.github/workflows/release.yml).
