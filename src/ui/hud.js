@@ -409,14 +409,34 @@ post("ready");
 let totalDiskPeak=1, drivePeak={}, drivePage=0, lastSystem=null;
 for (const [id,delta] of [['drive-prev',-1],['drive-next',1]]) element(id).addEventListener('click',()=>{drivePage+=delta;if(lastSystem)renderSystem(lastSystem)});
 function byteSize(n){return n>=1099511627776?(n/1099511627776).toFixed(1)+' TB':Math.round(n/1073741824)+' GB'}
+function cleanModelName(name) {
+  return (name ?? '').replace(/\((?:R|TM)\)|[®™]/gi,'').replace(/\s+/g,' ').trim();
+}
+function formatGpuModel(name) {
+  const model=cleanModelName(name)
+    .replace(/^NVIDIA\s+(?:GeForce\s+)?/i,'')
+    .replace(/^Intel\s+(?=(?:UHD|Iris|Arc|HD)\b)/i,'')
+    .replace(/\b(?:Laptop|GPU|Graphics)\b/gi,'')
+    .replace(/\s+/g,' ').trim();
+  return !model || /^(?:Intel|NVIDIA|AMD|Microsoft Basic (?:Display|Render)(?: Driver| Adapter)?)$/i.test(model)
+    ? 'Model unavailable' : model;
+}
+function formatCpuModel(name) {
+  const model=cleanModelName(name);
+  const intel=model.match(/\b(?:i[3579]-\d+[a-z0-9]*|Core\s+(?:Ultra\s+)?[3579]\s+\d+[a-z0-9]*)\b/i);
+  const amd=model.match(/\bRyzen\s+(?:(?:AI\s+(?:Max\+?\s+)?)?[3579]\s+)?(?:PRO\s+)?(?:HX\s+)?\d+[a-z0-9]*\b/i);
+  return intel?.[0] ?? amd?.[0] ?? (model.replace(/^\d+(?:st|nd|rd|th) Gen\s+/i,'').replace(/\s+@\s+.*$/,'').trim() || 'Model unavailable');
+}
 function renderSystem(s){
  if(!s)return;lastSystem=s;
- const shorten=(value)=>value.replace(/\(R\)|\(TM\)/gi,'').replace(/\b\d+(?:st|nd|rd|th) Gen\s*/i,'').replace(/NVIDIA\s+GeForce\s+/i,'').replace(/Intel\s+UHD\s+Graphics\s+/i,'Intel UHD ').replace(/\s+/g,' ').trim();
- const cpuModel=element('cpu-model');const compactCpu=s.cpuName?.match(/\bi[3579]-\d{4,5}[A-Za-z0-9]*/i)?.[0];cpuModel.textContent=s.cpuName?(compactCpu??shorten(s.cpuName)):'—';cpuModel.title=s.cpuName??'CPU model unavailable';
+ const cpuModel=element('cpu-model');
+ cpuModel.textContent=formatCpuModel(s.cpuName);
+ cpuModel.title=s.cpuName?.trim()||'CPU model unavailable';
  const gpuModel=element('gpu-model'); const adapters=s.gpuAdapters??[]; const intel=adapters.find(a=>a.vendor===0x8086), nvidia=adapters.find(a=>a.vendor===0x10de);
  const displayAdapters=[intel,nvidia].filter(Boolean); if(!displayAdapters.length) displayAdapters.push(...adapters.slice(0,2));
+ if(!displayAdapters.length) displayAdapters.push(...(s.gpuNames??[]).slice(0,2).map(name=>({name})));
  const modelKey=JSON.stringify(displayAdapters.map(a=>[a.name,a.vendor]));
- if(gpuModel.dataset.models!==modelKey){gpuModel.replaceChildren(); for(const [index,adapter] of displayAdapters.entries()){if(index)gpuModel.append(document.createElement('br'));const label=document.createElement('span');label.className=adapter.vendor===0x8086?'intel-gpu-name':adapter.vendor===0x10de?'nvidia-gpu-name':'';label.textContent=shorten(adapter.name).replace(/^Intel UHD /i,'UHD ');gpuModel.append(label)} if(!displayAdapters.length)gpuModel.textContent='—';gpuModel.dataset.models=modelKey}
+ if(gpuModel.dataset.models!==modelKey){gpuModel.replaceChildren(); for(const [index,adapter] of displayAdapters.entries()){if(index)gpuModel.append(document.createElement('br'));const label=document.createElement('span');label.className=adapter.vendor===0x8086?'intel-gpu-name':adapter.vendor===0x10de?'nvidia-gpu-name':'';label.textContent=formatGpuModel(adapter.name);gpuModel.append(label)} if(!displayAdapters.length)gpuModel.textContent='Model unavailable';gpuModel.dataset.models=modelKey}
  gpuModel.title=displayAdapters.length?displayAdapters.map(a=>a.name).join(' / '):'GPU model unavailable';
  const intelUsage=Number.isFinite(intel?.usage)?Math.max(0,Math.min(100,intel.usage)):null;
  const nvidiaUsage=Number.isFinite(nvidia?.usage)?Math.max(0,Math.min(100,nvidia.usage)):null;
